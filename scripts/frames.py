@@ -230,13 +230,18 @@ def extract_scene_change(
     cmd += [
         "-i", str(Path(video_path).resolve()),
         "-vf", vf,
-        "-vsync", "vfr",
+        # `-fps_mode` replaced `-vsync` in ffmpeg 5.1; ffmpeg 8+ rejects `-vsync`.
+        "-fps_mode", "vfr",
         "-frames:v", str(max_frames),
         "-q:v", "4",
         output_pattern,
     ]
 
     result = subprocess.run(cmd, capture_output=True, text=True)
+    if result.returncode != 0 and "fps_mode" in result.stderr:
+        # ffmpeg older than 5.1 doesn't know `-fps_mode`; retry with `-vsync`.
+        cmd[cmd.index("-fps_mode")] = "-vsync"
+        result = subprocess.run(cmd, capture_output=True, text=True)
     if result.returncode != 0:
         raise SystemExit(f"ffmpeg scene-change extraction failed: {result.stderr.strip()}")
 

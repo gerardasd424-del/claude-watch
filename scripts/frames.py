@@ -194,8 +194,12 @@ def extract_scene_change(
     uniform_fallback_min: int = 10,
     start_seconds: float | None = None,
     end_seconds: float | None = None,
-) -> list[dict]:
+) -> tuple[list[dict], list[float]]:
     """One frame per detected shot. Falls back to uniform sampling when too few scenes.
+
+    Returns (frames, scene_times). Above `max_frames` shots, frames are thinned
+    evenly from first to last; scene_times always covers every shot, so pacing
+    stays correct. scene_times is empty after a uniform fallback.
 
     Uses ffmpeg's `select='gt(scene,T)'` filter — scene change scores in [0,1],
     higher = more visual difference between frames. 0.3 is a permissive cut
@@ -219,7 +223,7 @@ def extract_scene_change(
     select_expr = f"eq(n\\,0)+gt(scene\\,{scene_threshold})"
     vf = f"select='{select_expr}',metadata=mode=print:file=-,scale={resolution}:-2"
 
-    output_pattern = str(out_dir / "frame_%04d.jpg")
+    output_pattern = str(out_dir / "frame_%06d.jpg")
     cmd: list[str] = [
         "ffmpeg", "-hide_banner", "-loglevel", "error", "-y",
     ]
@@ -231,7 +235,6 @@ def extract_scene_change(
         "-i", str(Path(video_path).resolve()),
         "-vf", vf,
         "-vsync", "vfr",
-        "-frames:v", str(max_frames),
         "-q:v", "4",
         output_pattern,
     ]
@@ -274,21 +277,30 @@ def extract_scene_change(
             video_path, out_dir,
             fps=fps, resolution=resolution, max_frames=max_frames,
             start_seconds=start_seconds, end_seconds=end_seconds,
-        )
+        ), []
 
     offset = start_seconds or 0.0
     if len(pts_times) < len(frames):
         pts_times += [0.0] * (len(frames) - len(pts_times))
 
+    scene_times = [round(offset + t, 2) for t in pts_times[:len(frames)]]
+
+    keep = list(range(len(frames)))
+    if len(frames) > max_frames:
+        step = (len(frames) - 1) / max(1, max_frames - 1)
+        keep = [round(i * step) for i in range(max_frames)]
+        for i in set(range(len(frames))) - set(keep):
+            frames[i].unlink()
+
     return [
         {
-            "index": i,
-            "timestamp_seconds": round(offset + pts_times[i], 2),
-            "path": str(p),
+            "index": n,
+            "timestamp_seconds": scene_times[i],
+            "path": str(frames[i]),
             "source": "scene-change",
         }
-        for i, p in enumerate(frames)
-    ]
+        for n, i in enumerate(keep)
+    ], scene_times
 
 
 def select_hero_frames(

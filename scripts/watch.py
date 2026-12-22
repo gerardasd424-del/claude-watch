@@ -117,9 +117,10 @@ def main() -> int:
     print(f"[watch] extracting ~{target} frames at {fps:.3f} fps over {scope}…", file=sys.stderr)
 
     use_scene = (not args.no_scene_change) and not focused and args.fps is None
+    scene_times: list[float] = []
     if use_scene:
         print("[watch] extracting scene-change frames (one per shot)…", file=sys.stderr)
-        frames = extract_scene_change(
+        frames, scene_times = extract_scene_change(
             video_path,
             work / "frames",
             scene_threshold=0.3,
@@ -128,10 +129,6 @@ def main() -> int:
             uniform_fallback_min=10,
             start_seconds=start_sec,
             end_seconds=end_sec,
-        )
-        sampling_mode = (
-            "scene-change" if frames and frames[0].get("source") == "scene-change"
-            else "uniform-fallback"
         )
     else:
         frames = extract(
@@ -143,13 +140,7 @@ def main() -> int:
             start_seconds=start_sec,
             end_seconds=end_sec,
         )
-        sampling_mode = "uniform"
 
-    # Pacing: derive scene-change timestamps from frame metadata.
-    if sampling_mode == "scene-change":
-        scene_times = [f["timestamp_seconds"] for f in frames]
-    else:
-        scene_times = []
     pacing = compute_pacing(
         scene_times=scene_times,
         video_duration=effective_duration,
@@ -277,6 +268,15 @@ def main() -> int:
     print()
     for frame in frames:
         print(f"- `{frame['path']}` (t={format_time(frame['timestamp_seconds'])})")
+
+    if hook_result["frames"]:
+        print()
+        print("## Hook frames (0-10s, 2 fps)")
+        print()
+        print("**Read these too.** They are the evidence for the hook microscope section of report.md.")
+        print()
+        for frame in hook_result["frames"]:
+            print(f"- `{frame['path']}` (t={frame['timestamp_seconds']:.1f}s)")
 
     print()
     print("## Transcript")

@@ -42,7 +42,7 @@ class TestSceneChange(unittest.TestCase):
 
     def test_detects_scene_boundaries(self):
         out_dir = self.tmp / "frames"
-        frames = extract_scene_change(
+        frames, _ = extract_scene_change(
             str(self.video), out_dir,
             scene_threshold=0.3, resolution=128, max_frames=10,
         )
@@ -62,12 +62,36 @@ class TestSceneChange(unittest.TestCase):
         ], check=True, capture_output=True)
 
         out_dir = self.tmp / "static_frames"
-        frames = extract_scene_change(
+        frames, _ = extract_scene_change(
             str(static), out_dir,
             scene_threshold=0.3, resolution=128,
             max_frames=10, uniform_fallback_min=5,
         )
         self.assertGreaterEqual(len(frames), 5, "fallback should produce >=5 frames")
+
+    def test_thins_evenly_to_the_last_shot_when_over_cap(self):
+        fast = self.tmp / "fast.mp4"
+        # 40 shots: black/white flips every 0.5s for 20s.
+        subprocess.run([
+            "ffmpeg", "-hide_banner", "-loglevel", "error", "-y",
+            "-f", "lavfi", "-i",
+            "color=c=black:size=64x64:rate=10:duration=20,"
+            "drawbox=color=white:t=fill:enable='mod(floor(t*2),2)'",
+            "-pix_fmt", "yuv420p", str(fast),
+        ], check=True, capture_output=True)
+
+        out_dir = self.tmp / "fast_frames"
+        frames, scene_times = extract_scene_change(str(fast), out_dir, max_frames=12)
+        self.assertEqual(len(scene_times), 40)
+        self.assertEqual(len(frames), 12)
+        times = [f["timestamp_seconds"] for f in frames]
+        self.assertEqual((times[0], times[-1]), (0.0, 19.5))
+        self.assertLessEqual(max(b - a for a, b in zip(times, times[1:])), 2.0)
+        self.assertEqual(
+            sorted(str(p) for p in out_dir.glob("*.jpg")), [f["path"] for f in frames])
+
+        one, _ = extract_scene_change(str(fast), out_dir, max_frames=1)
+        self.assertEqual(len(one), 1)
 
 
 if __name__ == "__main__":

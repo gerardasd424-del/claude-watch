@@ -16,7 +16,7 @@ You don't have a video input; this skill gives you one. A Python script download
 
 ## What v2 does differently
 
-- **Scene-change frame sampling** — one frame per detected shot instead of uniform ticks. Cuts the frame budget on long videos while capturing every transition.
+- **Scene-change frame sampling** — one frame per detected shot instead of uniform ticks. Cuts the frame budget on long videos while capturing every transition, up to the frame cap.
 - **Editorial pacing metrics** — cuts/min, mean shot length, motion (when available). Lets you reason about pacing the way an editor does.
 - **Hook microscope** — first 10s auto-runs at 2 fps + word-level Whisper. The single most leveraged 10 seconds of any video deserves dense treatment.
 - **Structured `report.md`** — every watch emits an ingest-shaped report at `<workdir>/report.md` with TL;DR, key moments, hook breakdown, editorial profile, quotable moments, entities, concepts, and transcript. Narrative sections are emitted as `<!-- pending Claude fill: ... -->` markers — you fill them in before offering ingest.
@@ -91,7 +91,7 @@ Within a single session, you can skip Step 0 on follow-up `/watch` calls — onc
 
 - **Best accuracy: videos under 10 minutes.** Frame coverage scales inversely with duration.
 - **Frame cap: 80 by default, 100 at most (`--max-frames 100`).** Full scans of videos ≥30s add up to 20 hook frames on top. Token cost grows with frame count.
-- **Full scans take one frame per shot, counting from the start until the cap.** If the last listed frame is well before the end of the video, the cap cut the scan short: re-run with `--no-scene-change` for even coverage, or focus on the missing section.
+- **Full scans take one frame per shot.** With more shots than the cap, frames are spread evenly from the first shot to the last, so some shots in between are skipped. The shot count in `report.md` covers every shot; focus on a section to see the skipped ones.
 - **Uniform sampling** (`--no-scene-change`, or fewer than 10 shots detected) never exceeds 2 fps and targets a budget by duration:
   - ≤30s → ~1-2 fps (up to 30 frames)
   - 30s-1min → ~40 frames

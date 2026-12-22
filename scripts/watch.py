@@ -278,6 +278,15 @@ def main() -> int:
     for frame in frames:
         print(f"- `{frame['path']}` (t={format_time(frame['timestamp_seconds'])})")
 
+    if hook_result["frames"]:
+        print()
+        print("## Hook frames (0-10s, 2 fps)")
+        print()
+        print("**Read these too.** They are the evidence for the hook microscope section of report.md.")
+        print()
+        for frame in hook_result["frames"]:
+            print(f"- `{frame['path']}` (t={frame['timestamp_seconds']:.1f}s)")
+
     print()
     print("## Transcript")
     print()

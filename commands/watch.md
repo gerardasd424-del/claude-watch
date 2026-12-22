@@ -6,4 +6,4 @@ allowed-tools: [Bash, Read, AskUserQuestion]
 
 Invoke the `watch` skill (defined in SKILL.md) with the user's arguments: $ARGUMENTS
 
-Follow the skill's full pipeline: preflight setup check → download via yt-dlp → extract frames at auto-scaled fps → pull captions or Whisper transcript → Read each frame → answer the user grounded in frames and transcript. If the user provided no arguments, ask them for a video URL or local path before proceeding.
+Follow every step in SKILL.md, from the Step 0 preflight through the Step 5 cleanup. Answering the user is not the last step: the report fill and the vault steps come after it. If the user provided no arguments, ask them for a video URL or local path before proceeding.
